@@ -1,0 +1,171 @@
+version: 2
+
+models:
+  - name: dim_accounts
+    description: |
+      Master dimension table for all Monzo accounts implementing SCD Type 2 methodology.
+      Tracks complete account lifecycle with historical state preservation.
+
+    columns:
+      - name: account_key
+        description: "Surrogate key generated for SCD Type 2 tracking and fact table joins."
+        tests:
+          - unique
+
+      - name: account_id_hashed
+        description: "Natural business key representing the hashed account ID."
+
+      - name: user_id_hashed
+        description: "Hashed identifier of the user who owns the account."
+
+      - name: account_type
+        description: "Type of Monzo account (e.g., personal, joint, business)."
+
+      - name: account_status
+        description: "Account status after event: ACTIVE or CLOSED."
+        tests:
+          - accepted_values:
+              values: ['created', 'closed', 'reopened']
+
+      - name: created_at
+        description: "Timestamp when the account was first created."
+
+      - name: created_date
+        description: "Date when the account was first created (date-only)."
+
+      - name: latest_closed_at
+        description: "Most recent closure timestamp for the account, if applicable."
+
+      - name: latest_reopened_at
+        description: "Most recent reopening timestamp for the account, if applicable."
+
+      - name: reopen_count
+        description: "Total number of times the account has been reopened."
+
+      - name: effective_from
+        description: "Start timestamp when the given account state became effective."
+
+      - name: effective_to
+        description: "End timestamp when the given account state was superseded. Null if current."
+
+      - name: is_current
+        description: "Boolean flag indicating if this is the latest record for the account."
+
+      - name: _loaded_at
+        description: "Audit timestamp indicating when the record was loaded into the warehouse."
+
+  - name: fct_account_daily_activity
+    description: |
+      Fact table containing daily aggregated transaction activity with point-in-time account context.
+      Enables analysis of transaction patterns, account lifecycle impact, and customer behavior.
+
+    columns:
+      - name: activity_key
+        description: "Surrogate key generated for fact table joins."
+        tests:
+          - unique  
+
+      - name: account_id_hashed
+        description: "Hashed account identifier."
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: "Date of the transaction."
+        tests:
+          - not_null
+
+      - name: transaction_count
+        description: "Number of transactions on the date."
+        tests:
+          - not_null
+
+      - name: cumulative_transaction_count
+        description: "Running total of transactions for the account up to the current date."
+        tests:
+          - not_null
+
+      - name: account_status_at_date
+        description: "Account status at the transaction date."
+        tests:
+          - not_null
+
+      - name: user_id_hashed
+        description: "Hashed user identifier."
+        tests:
+          - not_null
+
+      - name: account_type
+        description: "Type of account."
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: "Date of the transaction."
+        tests:
+          - not_null
+
+      - name: account_created_at
+        description: "Timestamp when the account was created."
+        tests:
+          - not_null
+
+      - name: days_since_account_created
+        description: "Number of days since the account was created."
+        tests:
+          - not_null
+
+      - name: _loaded_at
+        description: "Audit timestamp indicating when the record was loaded into the warehouse."
+        tests:
+          - not_null
+
+  - name: fct_user_daily_activity
+    description: |
+      User-level daily and 7-day rolling activity metrics.
+      Flags user activity based on transactions and open account status.
+
+    columns:
+      - name: user_id_hashed
+        description: "Hashed identifier of the user."
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: "Date of the activity."
+        tests:
+          - not_null
+
+      - name: total_transactions
+        description: "Sum of all transactions across accounts for a user/day."
+        tests:
+          - not_null
+
+      - name: has_open_account
+        description: "Whether the user had at least one open account that day."
+        tests:
+          - not_null
+
+      - name: is_user_active_today
+        description: "Flag if user was active (transaction + open account) on the day."
+        tests:
+          - not_null
+
+      - name: is_user_active_7d
+        description: "Flag if user was active at least one day in the last 7 days (rolling window)."
+        tests:
+          - not_null
+
+  - name: fct_user_activity_metrics
+    description: >
+      Calculates the 7-day active user rate at a daily grain. 
+      Measures the share of users with open accounts who were active in the past 7 days.
+    columns:
+      - name: transaction_date
+        description: Date for which the metric is calculated.
+      - name: active_users_7d
+        description: Number of distinct users active in the last 7 days with an open account.
+      - name: total_open_users
+        description: Number of distinct users with at least one open account on that day.
+      - name: active_user_rate_7d
+        description: Proportion of open users who are active (active_users_7d / total_open_users).

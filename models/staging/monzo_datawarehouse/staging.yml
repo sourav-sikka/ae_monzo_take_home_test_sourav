@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_account_events_unified
+    description: "Unified staging model combining all account events (created, closed, reopened)"
+    columns:
+      - name: account_id_hashed
+        description: "Hashed account identifier"
+        tests:
+          - not_null
+      
+      - name: user_id_hashed
+        description: "Hashed user identifier"
+      
+      - name: account_type
+        description: "Type of account"
+      
+      - name: event_timestamp
+        description: "Timestamp when the event occurred"
+        tests:
+          - not_null
+      
+      - name: event_type
+        description: "Type of event (created, closed, reopened)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['created', 'closed', 'reopened']
+      
+      - name: event_date
+        description: "Date when the event occurred"
+      
+      - name: account_status
+        description: "Effective account status after the event"
+        tests:
+          - accepted_values:
+              values: ['active', 'closed']
+      
+      - name: event_id
+        description: "Unique identifier for each event"
+        tests:
+          - unique
+          - not_null
